@@ -124,7 +124,7 @@ body:not(.playing) #crosshair {
   top: 50%;
   transform: translate(-50%, -50%);
   z-index: 4;
-  width: min(460px, calc(100vw - 40px));
+  width: min(520px, calc(100vw - 40px));
   box-sizing: border-box;
   padding: 28px 30px 24px;
   border-radius: 16px;
@@ -138,7 +138,8 @@ body:not(.playing) #crosshair {
   display: none;
 }
 .panel h1 {
-  font-size: clamp(24px, 5vw, 34px);
+  font-size: clamp(20px, 6.4vw, 34px);
+  white-space: nowrap;
   margin-bottom: 10px;
 }
 .panel h2 {

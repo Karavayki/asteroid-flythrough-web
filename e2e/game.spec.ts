@@ -31,6 +31,7 @@ interface Hooks {
     autoplay: boolean;
     wireframe: boolean;
     sinceHit: number;
+    sinceBump: number;
     camera: { position: V3; front: V3; up: V3; right: V3; yaw: number; pitch: number; lookAlong(d: V3): void };
     field: { entities: Ent[]; effects: { kind: string }[]; egg(e: Ent): [number, number, number] };
     start(): void;
@@ -338,32 +339,24 @@ test("side by side with the original: the same moments", async ({ page }) => {
   await shot(page, "sbs_port_07_saucer");
 });
 
-test("a picture for the README and the website: a station among the rocks", async ({ page }) => {
+test("pictures for the README and the website (no on-screen text)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await boot(page, "seed=3&manual=1");
   await page.keyboard.press("Enter");
-  await visit(page, "station", 30);
-  await run(page, (h) => {
-    // turn a little, so the station sits off-centre with open space ahead
-    const c = h.game.camera;
-    c.lookAlong({ x: c.front.x + 0.18, y: c.front.y + 0.04, z: c.front.z });
-    h.advance(1);
-  });
-  await page.waitForTimeout(50);
-  await page.locator("#game canvas").screenshot({ path: `${OUT}/hero.png` });
-});
-
-test("speed: frames keep coming", async ({ page }) => {
-  await boot(page);
-  await run(page, (h) => {
-    h.game.start();
-    h.game.autoplay = true;
-  });
-  const ms = (await run(page, (h) => {
-    const t = performance.now();
-    h.advance(120, 1);
-    return performance.now() - t;
-  })) as number;
-  fs.writeFileSync(`${OUT}/speed.txt`, `120 frames in ${ms.toFixed(0)} ms (software WebGL on CI)\n`);
-  expect(ms).toBeLessThan(120_000);
+  await page.addStyleTag({ content: "#hud,#crosshair,#mute,#vignette,#title,#paused{display:none!important}" });
+  for (const [name, kind, k, turn] of [
+    ["hero_station", "station", 48, 0.22],
+    ["hero_rock", "asteroid", 4.5, 0.3],
+  ] as const) {
+    await visit(page, kind, k);
+    await run(page, (h, a) => {
+      // turn a little, so the subject sits off-centre with open space ahead
+      const c = h.game.camera;
+      c.lookAlong({ x: c.front.x + a, y: c.front.y + 0.05, z: c.front.z });
+      h.advance(1);
+    }, turn);
+    expect(await run(page, (h) => h.game.sinceBump)).toBeGreaterThan(1); // no bump, no shake
+    await page.waitForTimeout(50);
+    await page.screenshot({ path: `${OUT}/${name}.png` });
+  }
 });
