@@ -235,8 +235,8 @@ body:not(.touch) .tap {
   color: #fff;
   font: 700 16px system-ui, sans-serif;
   border-radius: 50%;
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   touch-action: none;
   padding: 0;
 }
@@ -245,7 +245,7 @@ body:not(.touch) .tap {
 }
 .dpad {
   display: grid;
-  grid-template: "a u b" 60px "l c r" 60px "d o e" 60px / 60px 60px 60px;
+  grid-template: "a u b" 56px "l c r" 56px "d o e" 56px / 56px 56px 56px;
   gap: 2px;
 }
 .dpad .up {
@@ -271,12 +271,16 @@ body:not(.touch) .tap {
   gap: 8px;
 }
 .acts .fire {
-  width: 92px;
-  height: 92px;
+  width: 84px;
+  height: 84px;
   border-color: rgba(99, 226, 122, 0.7);
 }
-.acts .pause {
-  width: 44px;
-  height: 44px;
+/* pause sits at the top, beside the sound button, out of the thumbs' way */
+#touch .pause {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: calc(max(10px, env(safe-area-inset-right)) + 50px);
+  width: 40px;
+  height: 40px;
   font-size: 13px;
 }

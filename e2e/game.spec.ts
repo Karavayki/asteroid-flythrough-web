@@ -280,6 +280,13 @@ test.describe("phone", () => {
   test("upright phone: on-screen controls fly and shoot; the view isn't a fish-eye", async ({ page }) => {
     await boot(page, "seed=1&manual=1&touch=1");
     await expect(page.locator("#touch")).toBeVisible();
+    // every control fits on the screen
+    for (const b of await page.locator("#touch button").all()) {
+      const r = (await b.boundingBox())!;
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.width).toBeLessThanOrEqual(390);
+      expect(r.y + r.height).toBeLessThanOrEqual(844);
+    }
     await expect(page.locator("#title .tap")).toBeVisible();
     expect(await run(page, (h) => h.view.camera.fov)).toBeLessThanOrEqual(100);
     await page.locator("#game").tap();
