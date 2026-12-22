@@ -1,5 +1,7 @@
 # Asteroid Fly-Through (browser edition)
 
+![A space station among tumbling rocks, with a flying saucer far off](docs/screenshot.png)
+
 Fly through an endless field of tumbling rocks, space stations and flying saucers, and break
 rocks with your laser. A browser port of Andrei Kuznetsov's *Asteroid Fly-Through*, a pygame +
 ModernGL game, written in TypeScript with [three.js](https://threejs.org/) (WebGL) and
