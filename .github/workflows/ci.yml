@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # only to push screenshots to the ci-shots branch
+  contents: read # build and test jobs only read; the save-shots job below gets write
 
 jobs:
   test:
@@ -36,13 +36,31 @@ jobs:
             e2e-shots/
             playwright-report/
           retention-days: 14
+
+  # Runs no repository code, so the write token never meets code from a branch or pull request.
+  save-shots:
+    needs: test
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # only to push screenshots to the ci-shots branch
+    steps:
+      - name: Download screenshots
+        id: shots
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: artifact
       - name: Save screenshots to the ci-shots branch
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: steps.shots.outcome == 'success'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          [ -d e2e-shots ] || exit 0
-          mkdir -p /tmp/shots && cp -r e2e-shots/. /tmp/shots/
+          src=artifact/e2e-shots; [ -d "$src" ] || src=artifact
+          ls "$src"/*.png >/dev/null 2>&1 || exit 0
+          mkdir -p /tmp/shots && cp -r "$src"/. /tmp/shots/
           cd /tmp/shots
           git init -q && git checkout -q -b ci-shots
           git add -A
