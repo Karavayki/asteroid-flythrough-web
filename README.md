@@ -1,6 +1,6 @@
 # Asteroid Fly-Through (browser edition)
 
-![A space station among tumbling rocks, with a flying saucer far off](docs/screenshot.png)
+![A space station with blue solar wings among tumbling grey rocks and stars](docs/screenshot.png)
 
 Fly through an endless field of tumbling rocks, space stations and flying saucers, and break
 rocks with your laser. A browser port of Andrei Kuznetsov's *Asteroid Fly-Through*, a pygame +
