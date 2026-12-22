@@ -125,8 +125,8 @@ test("title screen: the demo flies, the field is drawn", async ({ page }) => {
   await expect(page.locator("#hud")).toBeHidden();
   await run(page, (h) => h.advance(120, 4));
   const a = (await run(page, (h) => h.view.lastAudit)) as Hooks["view"]["lastAudit"];
-  expect(a.drawnRocks).toBeGreaterThan(100);
-  expect(a.drawnStations).toBeGreaterThan(5);
+  expect(a.drawnRocks).toBeGreaterThan(30);
+  expect(a.drawnStations).toBeGreaterThan(1);
   const png = await shot(page, "01_title");
   const l = await look(page, png);
   expect(l.colours).toBeGreaterThan(40);

@@ -23,12 +23,13 @@ jobs:
         run: npm run build
       - name: Logic and soak tests
         run: npm test
-      - name: Long soak (10 seeds x 2 pilots x 600 s)
-        run: npm run test:soak
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npm run e2e
+      - name: Long soak (10 seeds x 2 pilots x 600 s)
+        if: always()
+        run: npm run test:soak
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

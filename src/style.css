@@ -129,6 +129,7 @@ body:not(.playing) #crosshair {
   backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   text-align: center;
+  pointer-events: none; /* a tap anywhere, the card included, starts or goes on */
 }
 .panel[hidden] {
   display: none;

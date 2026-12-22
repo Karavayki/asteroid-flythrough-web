@@ -58,6 +58,7 @@ function soak(seed: number, pilot: "auto" | "masher") {
   const held = new Set<string>();
   let lastScore = 0;
   let distance = 0;
+  let totalHits = 0;
   for (let i = 0; i < SECONDS * 60 && fails.length < 10; i++) {
     if (pilot === "masher" && i % 30 === 0) {
       held.clear();
@@ -71,6 +72,7 @@ function soak(seed: number, pilot: "auto" | "masher") {
       g.handleKey("KeyP");
     }
     if (i % 7200 === 7000) {
+      totalHits += g.hits;
       g.start();
       lastScore = 0;
     }
@@ -84,15 +86,16 @@ function soak(seed: number, pilot: "auto" | "masher") {
     lastScore = g.score;
     check(g, `seed ${seed} ${pilot} frame ${i}`, fails);
   }
-  return { fails, g, distance };
+  totalHits += g.hits;
+  return { fails, g, distance, totalHits };
 }
 
 describe("soak", () => {
   for (let seed = 1; seed <= SEEDS; seed++) {
     it(`seed ${seed}, test pilot, ${SECONDS} s`, () => {
-      const { fails, g, distance } = soak(seed, "auto");
+      const { fails, distance, totalHits } = soak(seed, "auto");
       expect(fails).toEqual([]);
-      expect(g.hits).toBeGreaterThan(SECONDS / 20); // the pilot really breaks rocks
+      expect(totalHits).toBeGreaterThan(SECONDS / 20); // the pilot really breaks rocks (the score restarts every 2 minutes)
       expect(distance).toBeGreaterThan(SECONDS * 1000);
     });
     it(`seed ${seed}, button masher, ${SECONDS} s`, () => {
