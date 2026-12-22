@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="description" content="Asteroid Fly-Through: fly through an endless field of tumbling rocks, space stations and flying saucers, and break rocks with your laser." />
+    <meta name="theme-color" content="#050505" />
+    <title>Asteroid Fly-Through</title>
+  </head>
+  <body>
+    <div id="loading">
+      <h1>Asteroid Fly-Through</h1>
+      <div class="track"><div id="bar"></div></div>
+      <p id="status">Loading...</p>
+    </div>
+    <div id="game"></div>
+    <div id="vignette"></div>
+    <svg id="crosshair" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+      <circle cx="20" cy="20" r="9" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.7" />
+      <path d="M20 4v8M20 28v8M4 20h8M28 20h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+    </svg>
+    <div id="hud" hidden>
+      <div class="score">Rocks <b id="score">0</b></div>
+      <div class="best">Best <span id="best">0</span></div>
+    </div>
+    <section id="title" class="panel" hidden>
+      <h1>Asteroid Fly-Through</h1>
+      <p class="lead">Fly through an endless field of tumbling rocks. Break as many as you can with your laser.</p>
+      <dl class="keys desk">
+        <dt>Arrows</dt><dd>turn</dd>
+        <dt>W / S</dt><dd>faster / stop</dd>
+        <dt>A / D</dt><dd>slide sideways</dd>
+        <dt>Space</dt><dd>laser</dd>
+        <dt>P</dt><dd>pause</dd>
+        <dt>M</dt><dd>sound</dd>
+      </dl>
+      <p class="go"><span class="desk">Press Enter or Space to fly</span><span class="tap">Tap to fly</span></p>
+      <p class="best-line" id="title-best" hidden></p>
+    </section>
+    <section id="paused" class="panel" hidden>
+      <h2>Paused</h2>
+      <p class="go"><span class="desk">P or Enter to go on</span><span class="tap">Tap to go on</span></p>
+    </section>
+    <button id="mute" type="button" hidden aria-pressed="false" aria-label="Sound on (M)"></button>
+    <div id="touch" hidden>
+      <div class="dpad">
+        <button data-key="ArrowUp" data-hold="1" class="up" aria-label="turn up">▲</button>
+        <button data-key="ArrowLeft" data-hold="1" class="left" aria-label="turn left">◀</button>
+        <button data-key="ArrowRight" data-hold="1" class="right" aria-label="turn right">▶</button>
+        <button data-key="ArrowDown" data-hold="1" class="down" aria-label="turn down">▼</button>
+      </div>
+      <div class="acts">
+        <button data-key="KeyP" class="pause" aria-label="pause">II</button>
+        <div class="speed">
+          <button data-key="KeyW" data-hold="1" class="fast" aria-label="faster">Fast</button>
+          <button data-key="KeyS" data-hold="1" class="slow" aria-label="stop">Stop</button>
+        </div>
+        <button data-key="Space" class="fire" aria-label="laser">Laser</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
