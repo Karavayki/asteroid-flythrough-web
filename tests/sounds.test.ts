@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { COOLDOWN, CROWD_MAX, type MuteStore, PRIORITY, SoundBoard } from "../src/audio/board";
-import { MAX_LAYER_GAIN, MAX_LENGTH, RECIPES, playRecipe } from "../src/audio/synth";
+import { MAX_LAYER_GAIN, MAX_LENGTH, RECIPES, SMOOTH_WAVES, playRecipe } from "../src/audio/synth";
 import * as C from "../src/core/config";
 import { Game, RUN_GAP } from "../src/core/game";
 import { MAX_QUEUED, SOUND_NAMES, type SoundCue, type SoundName } from "../src/core/sounds";
@@ -185,6 +185,9 @@ class FakeCtx {
   currentTime = 0;
   gains: FakeParam[] = [];
   freqs: number[] = [];
+  oscs: { type: string }[] = [];
+  /** [value, time] of every ramp up from silence: how quickly each layer starts */
+  attacks: number[] = [];
   stops: number[] = [];
   sources = 0;
   private src() {
@@ -199,6 +202,17 @@ class FakeCtx {
   }
   createGain() {
     const g = Object.assign(new FakeNode(), { gain: new FakeParam() });
+    let startT = 0;
+    const set = g.gain.setValueAtTime.bind(g.gain);
+    g.gain.setValueAtTime = (v: number, t?: number) => {
+      startT = t ?? 0;
+      return set(v);
+    };
+    const lin = g.gain.linearRampToValueAtTime.bind(g.gain);
+    g.gain.linearRampToValueAtTime = (v: number, t?: number) => {
+      this.attacks.push((t ?? 0) - startT);
+      return lin(v);
+    };
     this.gains.push(g.gain);
     return g;
   }
@@ -209,7 +223,9 @@ class FakeCtx {
       this.freqs.push(v);
       return orig(v);
     };
-    return Object.assign(this.src(), { type: "sine", frequency: f });
+    const o = Object.assign(this.src(), { type: "sine", frequency: f });
+    this.oscs.push(o);
+    return o;
   }
   createBufferSource() {
     return Object.assign(this.src(), { buffer: null, loop: false });
@@ -251,9 +267,19 @@ describe("every sound is short, soft and fades out", () => {
           expect(g.last).toBeLessThanOrEqual(0.001);
         }
         for (const f of ctx.freqs) expect(f).toBeLessThan(6000);
+        // gentle, not arcade: only round waveforms, and every layer eases in (no clicks)
+        for (const o of ctx.oscs) expect(SMOOTH_WAVES).toContain(o.type);
+        for (const a of ctx.attacks) expect(a).toBeGreaterThanOrEqual(0.006 - 1e-9);
       }
     });
   }
+  it("no wobble: nothing uses vibrato (a wavering pitch is what makes space sounds queasy)", () => {
+    for (const n of SOUND_NAMES) {
+      const { ctx } = render(n, 3);
+      // a vibrato would add a second, very low oscillator (under 20 Hz)
+      for (const f of ctx.freqs) expect(f).toBeGreaterThanOrEqual(20);
+    }
+  });
   it("distance turns a sound down", () => {
     const { ctx } = render("hit", 1, () => 0.5, 0.3);
     expect(ctx.gains[0].value).toBeCloseTo(0.3, 6);

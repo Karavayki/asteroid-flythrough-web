@@ -42,18 +42,21 @@ slowly), `?touch=1` (show the on-screen controls).
 
 ### Sound
 
-Small sound effects made in the browser with the Web Audio API (no sound files, so nothing to
-license). Sounds in space come from their side and get quieter with distance.
+Gentle sound effects made in the browser with the Web Audio API (no sound files, so nothing to
+license). They are kept soft and smooth on purpose, not arcade-like: only round sine and
+triangle tones and filtered noise, no buzzy square or sawtooth waves, no wobbling pitch, every
+sound eases in and fades out within a second or so, and repeats are spaced out. Sounds in space
+come from their side and get quieter with distance.
 
 | Moment | Sound |
 | --- | --- |
-| Laser | a soft falling "pew" |
-| A rock breaks | a crumbly crunch; quick hits in a row add a chime that climbs |
-| A saucer zaps a rock | a far-away wobbly buzz |
-| A saucer flies close by | the classic flying-saucer warble |
-| Bumping into a rock or a station | a soft thud |
-| Start, pause, go on | two-note chimes and blips |
-| A new best score | a quick rising sparkle, once a game |
+| Laser | a soft "fwip" gliding down, with a breath of air |
+| A rock breaks | a muffled, crumbly thump; quick hits in a row add a quiet rising chime |
+| A saucer zaps a rock | a short, far-off airy "shff" |
+| A saucer flies close by | a smooth whoosh that swells and falls away |
+| Bumping into a rock or a station | a soft, padded thud |
+| Start, pause, go on | soft two-note chimes |
+| A new best score | three soft rising chimes, once a game |
 
 ## How it is built
 

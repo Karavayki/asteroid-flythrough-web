@@ -1,6 +1,8 @@
 /**
  * The sounds themselves, made with the Web Audio API: no sound files, so nothing to license.
- * Every sound is short (under 1.5 s) and soft; small random changes in pitch keep repeats fresh.
+ * Gentle on purpose, nothing arcade-like: only sine and soft triangle tones and filtered noise
+ * (no square or sawtooth buzz), no wobble or vibrato, every sound eases in and fades out, under
+ * 1.5 s, and quiet. Small random changes in pitch keep repeats fresh.
  */
 import type { SoundName } from "../core/sounds";
 
@@ -24,13 +26,17 @@ export type Recipe = (v: Voice) => number;
 export const MAX_LAYER_GAIN = 0.25;
 /** Longest any sound may last. */
 export const MAX_LENGTH = 1.5;
+/** Every layer eases in over at least this long, so nothing clicks or snaps. */
+export const MIN_ATTACK = 0.006;
+/** The only waveforms allowed: no square or sawtooth (they sound like 8-bit games). */
+export const SMOOTH_WAVES: readonly OscillatorType[] = ["sine", "triangle"];
 
 const T = 0.0001; // "silent" for exponential ramps
 
 function envelope(v: Voice, start: number, peak: number, attack: number, dur: number, dest: AudioNode): GainNode {
   const g = v.ctx.createGain();
   g.gain.setValueAtTime(T, start);
-  g.gain.linearRampToValueAtTime(peak, start + attack);
+  g.gain.linearRampToValueAtTime(peak, start + Math.max(attack, MIN_ATTACK));
   g.gain.exponentialRampToValueAtTime(T, start + dur);
   g.connect(dest);
   return g;
@@ -123,73 +129,72 @@ function noise(v: Voice, o: NoiseOpts): void {
   src.stop(t0 + o.dur + 0.02);
 }
 
-/** A soft bell: a sine with two quieter overtones that fade faster. */
-function bell(v: Voice, hz: number, start: number, dur: number, peak: number): void {
-  osc(v, { f: [[0, hz]], start, dur, peak, attack: 0.004 });
-  // overtones only while they stay mellow (nothing shrill up top)
-  if (hz * 2.76 < 5000) osc(v, { f: [[0, hz * 2.76]], start, dur: dur * 0.5, peak: peak * 0.22, attack: 0.003 });
-  if (hz * 5.4 < 5000) osc(v, { f: [[0, hz * 5.4]], start, dur: dur * 0.25, peak: peak * 0.07, attack: 0.002 });
-}
-
 /** a major pentatonic ladder, in semitones */
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const semis = (hz: number, s: number) => hz * 2 ** (s / 12);
 
+/** A soft, round chime: a sine with one faint octave above, fading slowly. */
+function chime(v: Voice, hz: number, start: number, dur: number, peak: number): void {
+  osc(v, { f: [[0, hz]], start, dur, peak, attack: 0.012 });
+  osc(v, { f: [[0, hz * 2]], start, dur: dur * 0.45, peak: peak * 0.12, attack: 0.01 });
+}
+
 export const RECIPES: Record<SoundName, Recipe> = {
   fire(v) {
-    // a soft "pew": a falling whistle with a little breath on top
+    // a soft "fwip": a sine gliding down through a gentle low-pass, with a breath of air
     const p = v.pitch;
-    osc(v, { type: "triangle", f: [[0, 1500 * p], [0.16, 340 * p]], dur: 0.17, peak: 0.1, attack: 0.004, filter: { type: "lowpass", f: [[0, 3200], [0.16, 900]] } });
-    osc(v, { f: [[0, 760 * p], [0.12, 260 * p]], dur: 0.13, peak: 0.07, attack: 0.003 });
-    noise(v, { dur: 0.06, peak: 0.025, filter: { type: "highpass", f: [[0, 3000]] } });
+    osc(v, { f: [[0, 880 * p], [0.15, 360 * p]], dur: 0.17, peak: 0.07, attack: 0.008, filter: { type: "lowpass", f: [[0, 2200], [0.15, 700]], q: 0.5 } });
+    noise(v, { dur: 0.14, peak: 0.018, attack: 0.01, filter: { type: "bandpass", f: [[0, 2400 * p], [0.14, 1100 * p]], q: 0.8 } });
     return 0.17;
   },
   hit(v) {
-    // a crumbly crunch, then a little chime that climbs with each hit in a quick run
+    // a muffled, crumbly "whump": low-passed noise falling away, under a soft low thump;
+    // quick hits in a row add a quiet rising chime
     const p = v.pitch;
-    noise(v, { dur: 0.32, peak: 0.16, attack: 0.003, filter: { type: "lowpass", f: [[0, 1800 * p], [0.3, 160 * p]], q: 0.7 } });
-    osc(v, { f: [[0, 120 * p], [0.25, 48 * p]], dur: 0.28, peak: 0.14, attack: 0.004 });
+    noise(v, { dur: 0.4, peak: 0.11, attack: 0.008, filter: { type: "lowpass", f: [[0, 1300 * p], [0.38, 180 * p]], q: 0.5 } });
+    osc(v, { f: [[0, 105 * p], [0.3, 52 * p]], dur: 0.32, peak: 0.12, attack: 0.008 });
     const step = Math.max(1, v.step);
-    if (step > 1) bell(v, semis(659, PENTA[Math.min(step - 2, PENTA.length - 1)]), 0.05, 0.3, 0.05);
-    return step > 1 ? 0.35 : 0.32;
+    if (step > 1) chime(v, semis(587, PENTA[Math.min(step - 2, PENTA.length - 1)]), 0.06, 0.45, 0.035);
+    return step > 1 ? 0.51 : 0.4;
   },
   saucerZap(v) {
-    // far-away ray gun: a wobbly buzz
-    osc(v, { type: "sawtooth", f: [[0, 900 * v.pitch], [0.2, 520 * v.pitch]], dur: 0.22, peak: 0.11, vibrato: [28, 90], filter: { type: "bandpass", f: [[0, 1400]], q: 2 } });
-    return 0.22;
+    // far off and soft: a short airy "shff" with a faint falling tone inside
+    noise(v, { dur: 0.24, peak: 0.08, attack: 0.012, filter: { type: "bandpass", f: [[0, 1900 * v.pitch], [0.22, 800 * v.pitch]], q: 1.2 } });
+    osc(v, { f: [[0, 660 * v.pitch], [0.2, 430 * v.pitch]], dur: 0.22, peak: 0.04, attack: 0.012 });
+    return 0.24;
   },
   saucerPass(v) {
-    // the classic flying-saucer warble going by
+    // a smooth whoosh going by: filtered air that swells and falls in pitch, no warble
     const p = v.pitch;
-    osc(v, { f: [[0, 520 * p], [0.45, 760 * p], [0.9, 430 * p]], dur: 0.95, peak: 0.1, attack: 0.15, vibrato: [7, 55 * p] });
-    osc(v, { type: "triangle", f: [[0, 1040 * p], [0.45, 1520 * p], [0.9, 860 * p]], dur: 0.9, peak: 0.018, attack: 0.2, vibrato: [7, 110 * p] });
-    return 0.95;
+    noise(v, { dur: 1.1, peak: 0.07, attack: 0.35, filter: { type: "bandpass", f: [[0, 420 * p], [0.45, 1150 * p], [1.05, 380 * p]], q: 1.1 } });
+    osc(v, { f: [[0, 340 * p], [1.0, 250 * p]], dur: 1.05, peak: 0.022, attack: 0.4 });
+    return 1.1;
   },
   bump(v) {
-    // a soft thud on the hull
-    osc(v, { f: [[0, 150 * v.pitch], [0.18, 60 * v.pitch]], dur: 0.22, peak: 0.18, attack: 0.003 });
-    noise(v, { dur: 0.09, peak: 0.06, filter: { type: "lowpass", f: [[0, 900]] } });
-    return 0.22;
+    // a soft, padded thud on the hull
+    osc(v, { f: [[0, 120 * v.pitch], [0.2, 58 * v.pitch]], dur: 0.24, peak: 0.15, attack: 0.008 });
+    noise(v, { dur: 0.12, peak: 0.035, attack: 0.008, filter: { type: "lowpass", f: [[0, 600]], q: 0.5 } });
+    return 0.24;
   },
   start(v) {
-    bell(v, 523, 0, 0.35, 0.08);
-    bell(v, 784, 0.1, 0.5, 0.08);
-    return 0.6;
+    chime(v, 523, 0, 0.7, 0.06);
+    chime(v, 784, 0.14, 0.9, 0.055);
+    return 1.04;
   },
   pause(v) {
-    osc(v, { f: [[0, 660]], dur: 0.09, peak: 0.07 });
-    osc(v, { f: [[0, 440]], start: 0.08, dur: 0.12, peak: 0.07 });
-    return 0.2;
+    osc(v, { f: [[0, 587]], dur: 0.16, peak: 0.05, attack: 0.012 });
+    osc(v, { f: [[0, 440]], start: 0.11, dur: 0.22, peak: 0.05, attack: 0.012 });
+    return 0.33;
   },
   unpause(v) {
-    osc(v, { f: [[0, 440]], dur: 0.09, peak: 0.07 });
-    osc(v, { f: [[0, 660]], start: 0.08, dur: 0.12, peak: 0.07 });
-    return 0.2;
+    osc(v, { f: [[0, 440]], dur: 0.16, peak: 0.05, attack: 0.012 });
+    osc(v, { f: [[0, 587]], start: 0.11, dur: 0.22, peak: 0.05, attack: 0.012 });
+    return 0.33;
   },
   best(v) {
-    // a new best score: a quick rising sparkle
-    [0, 2, 4, 7, 12].forEach((s, i) => bell(v, semis(784, s), i * 0.06, 0.4, 0.05));
-    return 0.24 + 0.4;
+    // a new best score: three soft rising chimes
+    [0, 4, 7].forEach((s, i) => chime(v, semis(659, s), i * 0.11, 0.7, 0.04));
+    return 0.22 + 0.7;
   },
 };
 
@@ -202,7 +207,7 @@ export function pitchSpread(name: SoundName): number {
     case "best":
       return 0;
     case "hit":
-      return 0.12;
+      return 0.08;
     default:
       return 0.06;
   }
@@ -220,7 +225,7 @@ export function masterChain(ctx: BaseAudioContext, volume: number): GainNode {
   comp.release.value = 0.15;
   const soft = ctx.createBiquadFilter();
   soft.type = "lowpass";
-  soft.frequency.value = 7000;
+  soft.frequency.value = 5200; // a rounder top end
   master.connect(comp).connect(soft).connect(ctx.destination);
   return master;
 }
