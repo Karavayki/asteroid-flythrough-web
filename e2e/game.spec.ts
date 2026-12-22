@@ -333,9 +333,24 @@ test("side by side with the original: the same moments", async ({ page }) => {
   await visit(page, "station", 40);
   await run(page, (h) => h.advance(1));
   await shot(page, "sbs_port_06_station");
-  await visit(page, "saucer", 12);
+  await visit(page, "saucer", 520);
   await run(page, (h) => h.advance(1));
   await shot(page, "sbs_port_07_saucer");
+});
+
+test("a picture for the README and the website: a station among the rocks", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await boot(page, "seed=3&manual=1");
+  await page.keyboard.press("Enter");
+  await visit(page, "station", 30);
+  await run(page, (h) => {
+    // turn a little, so the station sits off-centre with open space ahead
+    const c = h.game.camera;
+    c.lookAlong({ x: c.front.x + 0.18, y: c.front.y + 0.04, z: c.front.z });
+    h.advance(1);
+  });
+  await page.waitForTimeout(50);
+  await page.locator("#game canvas").screenshot({ path: `${OUT}/hero.png` });
 });
 
 test("speed: frames keep coming", async ({ page }) => {
