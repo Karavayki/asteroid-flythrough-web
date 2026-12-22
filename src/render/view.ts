@@ -119,6 +119,14 @@ export class View {
     }
 
     const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // painted, man-made things keep a quarter of their colour on the shady side, so a station seen
+    // from its dark side is still a station (the original's shader lit them from the viewer's side)
+    flatMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        "vec3 totalEmissiveRadiance = emissive;",
+        "vec3 totalEmissiveRadiance = emissive + vColor.rgb * 0.75;",
+      );
+    };
     this.materials.push(flatMat);
     const sg = stationGeometry();
     this.stationRadius = sg.boundingSphere!.radius;
@@ -331,6 +339,7 @@ export class View {
       if (!g.visible) return;
       g.matrixAutoUpdate = false;
       g.matrix.copy(this.tmpM);
+      g.matrixWorldNeedsUpdate = true; // without this three.js keeps the old place
       const lights = this.saucerLights[i];
       const col = new THREE.Color();
       for (let k = 0; k < lights.count; k++) {

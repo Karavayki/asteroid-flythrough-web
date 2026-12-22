@@ -155,13 +155,13 @@ export const RECIPES: Record<SoundName, Recipe> = {
   },
   saucerZap(v) {
     // far-away ray gun: a wobbly buzz
-    osc(v, { type: "sawtooth", f: [[0, 900 * v.pitch], [0.2, 520 * v.pitch]], dur: 0.22, peak: 0.07, vibrato: [28, 90], filter: { type: "bandpass", f: [[0, 1400]], q: 2 } });
+    osc(v, { type: "sawtooth", f: [[0, 900 * v.pitch], [0.2, 520 * v.pitch]], dur: 0.22, peak: 0.11, vibrato: [28, 90], filter: { type: "bandpass", f: [[0, 1400]], q: 2 } });
     return 0.22;
   },
   saucerPass(v) {
     // the classic flying-saucer warble going by
     const p = v.pitch;
-    osc(v, { f: [[0, 520 * p], [0.45, 760 * p], [0.9, 430 * p]], dur: 0.95, peak: 0.07, attack: 0.15, vibrato: [7, 55 * p] });
+    osc(v, { f: [[0, 520 * p], [0.45, 760 * p], [0.9, 430 * p]], dur: 0.95, peak: 0.1, attack: 0.15, vibrato: [7, 55 * p] });
     osc(v, { type: "triangle", f: [[0, 1040 * p], [0.45, 1520 * p], [0.9, 860 * p]], dur: 0.9, peak: 0.018, attack: 0.2, vibrato: [7, 110 * p] });
     return 0.95;
   },

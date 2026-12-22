@@ -199,6 +199,7 @@ async function main() {
   frame(1 / 60);
   setProgress(1, "Ready");
   document.body.classList.add("ready");
+  setTimeout(() => ($("loading").hidden = true), 450); // after the fade
   requestAnimationFrame(tick);
 }
 

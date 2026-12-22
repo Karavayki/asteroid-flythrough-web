@@ -59,6 +59,9 @@ body {
   color: #8c91a0;
   font-size: 14px;
 }
+#loading[hidden] {
+  display: none;
+}
 body.ready #loading {
   opacity: 0;
   pointer-events: none;

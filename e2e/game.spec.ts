@@ -56,6 +56,7 @@ async function boot(page: Page, query = "seed=1&manual=1") {
   });
   await page.goto(`./?${query}`);
   await page.waitForFunction(() => document.body.classList.contains("ready"), null, { timeout: 120_000 });
+  await expect(page.locator("#loading")).toBeHidden();
 }
 
 const run = <T>(page: Page, fn: (h: Hooks, arg: T) => unknown, arg?: T) =>
@@ -167,14 +168,17 @@ test("the laser breaks a rock: green beam, sparks, score", async ({ page }) => {
   expect(await run(page, (h) => h.game.score)).toBe(1);
   await expect(page.locator("#score")).toHaveText("1");
   await expect(page.locator("#crosshair")).toHaveClass(/hit/);
+  // our own beam and sparks (saucers may be zapping rocks somewhere too)
+  const mine = (await run(page, (h) => h.game.field.effects.filter((f) => (f as { by?: string }).by === "player").length)) as number;
+  expect(mine).toBe(1);
   const a = (await run(page, (h) => h.view.lastAudit)) as Hooks["view"]["lastAudit"];
-  expect(a.beams).toBe(1);
-  expect(a.sparks).toBe(1);
+  expect(a.beams).toBeGreaterThanOrEqual(1);
+  expect(a.sparks).toBeGreaterThanOrEqual(1);
   await shot(page, "03_laser");
   await run(page, (h) => h.advance(5));
   await shot(page, "04_sparks");
   await run(page, (h) => h.advance(20));
-  expect(((await run(page, (h) => h.view.lastAudit)) as Hooks["view"]["lastAudit"]).beams).toBe(0);
+  expect(await run(page, (h) => h.game.field.effects.filter((f) => (f as { by?: string }).by === "player").length)).toBe(0);
   // a miss into empty space
   await run(page, (h) => h.game.camera.lookAlong({ x: 0, y: 1, z: 0.0001 }));
   await page.keyboard.press("Space");
@@ -261,6 +265,7 @@ test("every sound is audible, soft and short", async ({ page }) => {
   const names = ["fire", "hit", "saucerZap", "saucerPass", "bump", "start", "pause", "unpause", "best"];
   const res: Record<string, { peak: number; audible: number }> = {};
   for (const n of names) res[n] = (await run(page, (h, a) => h.measureSound(a), n)) as { peak: number; audible: number };
+  fs.writeFileSync(`${OUT}/sounds.json`, JSON.stringify(res, null, 1));
   for (const n of names) {
     expect(res[n].peak, n).toBeGreaterThan(0.01);
     expect(res[n].peak, n).toBeLessThan(0.6);
@@ -268,7 +273,6 @@ test("every sound is audible, soft and short", async ({ page }) => {
   }
   const peaks = names.map((n) => res[n].peak);
   expect(Math.max(...peaks) / Math.min(...peaks)).toBeLessThan(8);
-  fs.writeFileSync(`${OUT}/sounds.json`, JSON.stringify(res, null, 1));
 });
 
 test.describe("phone", () => {
