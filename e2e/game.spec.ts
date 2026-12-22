@@ -345,7 +345,7 @@ test("pictures for the README and the website (no on-screen text)", async ({ pag
   await page.keyboard.press("Enter");
   await page.addStyleTag({ content: "#hud,#crosshair,#mute,#vignette,#title,#paused{display:none!important}" });
   for (const [name, kind, k, turn] of [
-    ["hero_station", "station", 48, 0.22],
+    ["hero_station", "station", 62, 0.22],
     ["hero_rock", "asteroid", 4.5, 0.3],
   ] as const) {
     await visit(page, kind, k);
