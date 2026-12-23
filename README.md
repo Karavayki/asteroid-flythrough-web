@@ -1,5 +1,7 @@
 # Asteroid Fly-Through (browser edition)
 
+**Play it at https://karavayki.github.io/asteroid-flythrough-web/** (keyboard is best; phones and tablets get on-screen controls).
+
 ![A space station with blue solar wings among tumbling grey rocks and stars](docs/screenshot.png)
 
 Fly through an endless field of tumbling rocks, space stations and flying saucers, and break
