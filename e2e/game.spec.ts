@@ -296,6 +296,7 @@ test("repeated sounds vary: each rock that breaks plays a different recorded tak
     await run(page, (h) => h.advance(1));
     await page.keyboard.press("Space");
     await run(page, (h) => h.advance(30, 10));
+    await page.waitForTimeout(450); // real time passes too, as in play (the sound board spaces sounds out by the clock)
   }
   const rocks = ((await run(page, (h) => h.sfx.bank.picked)) as string[]).filter((f) => f.startsWith("rocks_"));
   expect(rocks.length).toBeGreaterThanOrEqual(5);
