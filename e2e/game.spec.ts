@@ -301,7 +301,8 @@ test("repeated sounds vary: each rock that breaks plays a different recorded tak
   const rocks = ((await run(page, (h) => h.sfx.bank.picked)) as string[]).filter((f) => f.startsWith("rocks_"));
   expect(rocks.length).toBeGreaterThanOrEqual(5);
   for (let i = 1; i < rocks.length; i++) expect(rocks[i]).not.toBe(rocks[i - 1]);
-  expect(new Set(rocks).size).toBeGreaterThanOrEqual(4);
+  // dealt like a shuffled deck: the first ten rocks all play different takes
+  expect(new Set(rocks.slice(0, 10)).size).toBe(Math.min(rocks.length, 10));
 });
 
 test.describe("phone", () => {

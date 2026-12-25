@@ -1,7 +1,8 @@
 /**
  * Recorded sound samples (public/sounds/, cut from the CC0 Versilian Community Sample Library by
- * tools/bake_sounds.py; see public/sounds/CREDITS.md). Each sound has several takes, and a take
- * is never picked twice in a row, so repeats don't sound the same. Until the files have loaded
+ * tools/bake_sounds.py; see public/sounds/CREDITS.md). Each sound has several takes, dealt like a
+ * shuffled deck: every take plays once before any plays again, and a take never plays twice in a
+ * row, so repeats don't sound the same. Until the files have loaded
  * (or if they can't load), the recipes fall back to their synthesized versions.
  */
 
@@ -27,12 +28,37 @@ export function pickVariant(n: number, last: number, rnd: () => number): number 
   return k >= last ? k + 1 : k;
 }
 
+/**
+ * A shuffled deck of take numbers 0..n-1: deals every take once before dealing any again, and the
+ * first card of a new round is never the last card of the round before.
+ */
+export class Deck {
+  private cards: number[] = [];
+  last = -1;
+  constructor(readonly n: number) {}
+
+  deal(rnd: () => number): number {
+    if (this.n <= 1) return (this.last = 0);
+    if (!this.cards.length) {
+      const c = Array.from({ length: this.n }, (_, i) => i);
+      for (let i = c.length - 1; i > 0; i--) {
+        const j = Math.min(i, Math.floor(rnd() * (i + 1)));
+        [c[i], c[j]] = [c[j], c[i]];
+      }
+      // cards are dealt from the end: keep the round's first card different from the last one played
+      if (c[c.length - 1] === this.last) [c[0], c[c.length - 1]] = [c[c.length - 1], c[0]];
+      this.cards = c;
+    }
+    return (this.last = this.cards.pop()!);
+  }
+}
+
 /** Something that holds decoded audio (an AudioBuffer in the browser, anything in tests). */
 export type Sample = { duration: number };
 
 export class SampleBank {
   private buffers = new Map<SampleSet, Sample[]>();
-  private last = new Map<SampleSet, number>();
+  private decks = new Map<SampleSet, Deck>();
   /** files picked, newest last (for tests and the curious) */
   picked: string[] = [];
 
@@ -52,8 +78,9 @@ export class SampleBank {
   pick(name: SampleSet, rnd: () => number): Sample | null {
     const takes = this.buffers.get(name);
     if (!takes?.length) return null;
-    const i = pickVariant(takes.length, this.last.get(name) ?? -1, rnd);
-    this.last.set(name, i);
+    let deck = this.decks.get(name);
+    if (!deck || deck.n !== takes.length) this.decks.set(name, (deck = new Deck(takes.length)));
+    const i = deck.deal(rnd);
     this.picked.push(SAMPLE_FILES[name][i] ?? `${name}#${i}`);
     if (this.picked.length > 200) this.picked.splice(0, 100);
     return takes[i];

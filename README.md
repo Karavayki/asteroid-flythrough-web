@@ -45,7 +45,7 @@ slowly), `?touch=1` (show the on-screen controls).
 ### Sound
 
 Gentle sound effects, kept soft and smooth on purpose, not arcade-like. The physical sounds are
-real recordings: several takes of each, and a take is never played twice in a row, each time at
+real recordings: several takes of each, dealt like a shuffled deck so every take plays before any repeats (and never twice in a row), each time at
 its own speed and loudness, so repeats never sound the same. The recordings are cut from the
 [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0, public domain; the
 same library Strudel uses) by `tools/bake_sounds.py`; every file and its source is listed in

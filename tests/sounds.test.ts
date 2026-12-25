@@ -9,7 +9,7 @@ import { MAX_LAYER_GAIN, MAX_LENGTH, RECIPES, SMOOTH_WAVES, playRecipe } from ".
 import * as C from "../src/core/config";
 import { Game, RUN_GAP } from "../src/core/game";
 import { MAX_QUEUED, SOUND_NAMES, type SoundCue, type SoundName } from "../src/core/sounds";
-import { pickVariant, SAMPLE_FILES, SAMPLE_SETS, SampleBank, type Sample } from "../src/audio/samples";
+import { Deck, pickVariant, SAMPLE_FILES, SAMPLE_SETS, SampleBank, type Sample } from "../src/audio/samples";
 import * as fs from "node:fs";
 import { v3 } from "../src/core/vec";
 import { DT, emptyField, place } from "./helpers";
@@ -296,6 +296,18 @@ describe("recorded takes: varied, licensed, small", () => {
     for (const r of [0, 0.999999]) expect(pickVariant(5, 4, () => r)).not.toBe(4);
     expect(pickVariant(1, 0, () => 0.7)).toBe(0);
   });
+  it("takes are dealt like a shuffled deck: all of them once before any again, never back to back", () => {
+    for (const n of [2, 4, 7, 10]) {
+      const d = new Deck(n);
+      const rnd = seeded(n * 7);
+      const dealt = Array.from({ length: n * 12 }, () => d.deal(rnd));
+      for (let r = 0; r < 12; r++) expect(new Set(dealt.slice(r * n, r * n + n)).size).toBe(n);
+      for (let i = 1; i < dealt.length; i++) expect(dealt[i]).not.toBe(dealt[i - 1]);
+      // and the order changes from round to round
+      if (n > 3) expect(new Set(Array.from({ length: 12 }, (_, r) => dealt.slice(r * n, r * n + n).join())).size).toBeGreaterThan(6);
+    }
+    expect(new Deck(1).deal(() => 0.5)).toBe(0);
+  });
   it("thirty rocks breaking in a row: many different takes, speeds and loudnesses, never a repeat back to back", () => {
     const bank = fakeBank();
     const rnd = seeded(11);
@@ -310,7 +322,8 @@ describe("recorded takes: varied, licensed, small", () => {
       peaks.add(Math.max(...ctx.gains.flatMap((g) => g.targets)).toFixed(4));
     }
     for (let i = 1; i < takes.length; i++) expect(takes[i]).not.toBe(takes[i - 1]);
-    expect(new Set(takes).size).toBeGreaterThanOrEqual(8);
+    expect(new Set(takes).size).toBe(10); // all ten takes used
+    expect(new Set(takes.slice(0, 10)).size).toBe(10); // and each once in the first ten
     expect(rates.size).toBeGreaterThanOrEqual(25);
     expect(peaks.size).toBeGreaterThanOrEqual(20);
   });
