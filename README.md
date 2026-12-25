@@ -44,21 +44,26 @@ slowly), `?touch=1` (show the on-screen controls).
 
 ### Sound
 
-Gentle sound effects made in the browser with the Web Audio API (no sound files, so nothing to
-license). They are kept soft and smooth on purpose, not arcade-like: only round sine and
-triangle tones and filtered noise, no buzzy square or sawtooth waves, no wobbling pitch, every
-sound eases in and fades out within a second or so, and repeats are spaced out. Sounds in space
+Gentle sound effects, kept soft and smooth on purpose, not arcade-like. The physical sounds are
+real recordings: several takes of each, and a take is never played twice in a row, each time at
+its own speed and loudness, so repeats never sound the same. The recordings are cut from the
+[Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0, public domain; the
+same library Strudel uses) by `tools/bake_sounds.py`; every file and its source is listed in
+[public/sounds/CREDITS.md](public/sounds/CREDITS.md). The laser has no real-world sound, so it is
+made in the browser with the Web Audio API, in three slightly different shapes. Sounds in space
 come from their side and get quieter with distance.
 
 | Moment | Sound |
 | --- | --- |
-| Laser | a soft "fwip" gliding down, with a breath of air |
-| A rock breaks | a muffled, crumbly thump; quick hits in a row add a quiet rising chime |
-| A saucer zaps a rock | a short, far-off airy "shff" |
-| A saucer flies close by | a smooth whoosh that swells and falls away |
-| Bumping into a rock or a station | a soft, padded thud |
-| Start, pause, go on | soft two-note chimes |
-| A new best score | three soft rising chimes, once a game |
+| Laser | a soft "fwip" gliding down, with a breath of air (made in the browser) |
+| A rock breaks | pebbles rolling in an ocean drum, or gravel in a big shaker (10 takes), over a soft low thump; quick hits in a row add a rising hand chime |
+| A saucer zaps a rock | a quick, soft shaker swish far away (6 takes) |
+| A saucer flies close by | the glassy hum of a rubbed wine glass, falling a little as it passes (4 glasses) |
+| Bumping into a rock or a station | a soft bass drum or muted frame drum (7 takes) |
+| Start, pause, go on, a new best score | real hand chimes |
+
+The recordings load after your first key press or tap (about 300 KB); until then, or if they
+can't load, made-in-the-browser versions of the same sounds play.
 
 ## How it is built
 
@@ -71,7 +76,7 @@ come from their side and get quieter with distance.
 | `src/app.py` | `src/core/game.ts`, `src/main.ts` | Screens, keys, score; frame loop and touch input. |
 | `src/renderer.py`, shaders | `src/render/view.ts` | Instanced drawing, the same sun and colours. |
 | `assets/models/*.glb` | `src/render/models.ts` | Station and saucer rebuilt in code (see the notes). |
-| (none) | `src/audio/` | Sound effects. |
+| (none) | `src/audio/`, `public/sounds/`, `tools/bake_sounds.py` | Sound effects: recorded takes and Web Audio recipes. |
 
 Everything in `src/core` is plain TypeScript with no browser or three.js code, so the tests run
 in Node. `src/render` reads the game state and draws it; it never changes the rules.
@@ -101,4 +106,5 @@ the browser tests against the live site.
 ## License and credit
 
 MIT, see [LICENSE](LICENSE). Game design and the original game by Andrei Kuznetsov. Ported to
-the browser with the help of Claude (Anthropic).
+the browser with the help of Claude (Anthropic). Recorded sounds: Versilian Community Sample
+Library by Versilian Studios, CC0 (see [public/sounds/CREDITS.md](public/sounds/CREDITS.md)).

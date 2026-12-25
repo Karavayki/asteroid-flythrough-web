@@ -9,6 +9,8 @@ import { MAX_LAYER_GAIN, MAX_LENGTH, RECIPES, SMOOTH_WAVES, playRecipe } from ".
 import * as C from "../src/core/config";
 import { Game, RUN_GAP } from "../src/core/game";
 import { MAX_QUEUED, SOUND_NAMES, type SoundCue, type SoundName } from "../src/core/sounds";
+import { pickVariant, SAMPLE_FILES, SAMPLE_SETS, SampleBank, type Sample } from "../src/audio/samples";
+import * as fs from "node:fs";
 import { v3 } from "../src/core/vec";
 import { DT, emptyField, place } from "./helpers";
 
@@ -227,8 +229,18 @@ class FakeCtx {
     this.oscs.push(o);
     return o;
   }
+  /** recorded takes started: which take and at what speed */
+  takes: { buffer: unknown; rate: number }[] = [];
   createBufferSource() {
-    return Object.assign(this.src(), { buffer: null, loop: false });
+    const rate = new FakeParam();
+    const node = Object.assign(this.src(), { buffer: null as unknown, loop: false, playbackRate: rate });
+    const start = node.start;
+    const ctx = this;
+    node.start = () => {
+      if (node.buffer && (node.buffer as { id?: string }).id) ctx.takes.push({ buffer: node.buffer, rate: rate.value });
+      return start();
+    };
+    return node;
   }
   createBuffer(_c: number, n: number) {
     const d = new Float32Array(n);
@@ -242,11 +254,125 @@ class FakeCtx {
   }
 }
 
-function render(name: SoundName, step = 1, rnd = () => 0.5, gain = 1) {
+function render(name: SoundName, step = 1, rnd = () => 0.5, gain = 1, bank?: SampleBank) {
   const ctx = new FakeCtx();
-  const length = playRecipe(ctx as unknown as BaseAudioContext, new FakeNode() as unknown as AudioNode, name, { t: 1, pan: 0, gain, step, rnd });
+  const length = playRecipe(ctx as unknown as BaseAudioContext, new FakeNode() as unknown as AudioNode, name, { t: 1, pan: 0, gain, step, rnd, bank });
   return { ctx, length };
 }
+
+/** A bank of stand-in takes, each with a name, as if every file had loaded. */
+function fakeBank(): SampleBank {
+  const b = new SampleBank();
+  for (const s of SAMPLE_SETS) b.set(s, SAMPLE_FILES[s].map((f) => ({ duration: 1, id: f }) as Sample & { id: string }));
+  return b;
+}
+
+/** A plain seeded random source, so the tests are repeatable. */
+function seeded(seed: number) {
+  let x = seed >>> 0;
+  return () => {
+    x = (Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;
+    x ^= x >>> 13;
+    return (x >>> 0) / 4294967296;
+  };
+}
+
+describe("recorded takes: varied, licensed, small", () => {
+  it("never the same take twice in a row, whatever the random numbers", () => {
+    const rnd = seeded(5);
+    for (const n of [2, 3, 7, 10]) {
+      let last = -1;
+      const seen = new Set<number>();
+      for (let i = 0; i < 400; i++) {
+        const k = pickVariant(n, last, rnd);
+        expect(k).toBeGreaterThanOrEqual(0);
+        expect(k).toBeLessThan(n);
+        expect(k).not.toBe(last);
+        seen.add(k);
+        last = k;
+      }
+      expect(seen.size).toBe(n); // every take gets its turn
+    }
+    for (const r of [0, 0.999999]) expect(pickVariant(5, 4, () => r)).not.toBe(4);
+    expect(pickVariant(1, 0, () => 0.7)).toBe(0);
+  });
+  it("thirty rocks breaking in a row: many different takes, speeds and loudnesses, never a repeat back to back", () => {
+    const bank = fakeBank();
+    const rnd = seeded(11);
+    const takes: string[] = [];
+    const rates = new Set<string>();
+    const peaks = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const { ctx } = render("hit", 1, rnd, 1, bank);
+      expect(ctx.takes).toHaveLength(1);
+      takes.push((ctx.takes[0].buffer as { id: string }).id);
+      rates.add(ctx.takes[0].rate.toFixed(3));
+      peaks.add(Math.max(...ctx.gains.flatMap((g) => g.targets)).toFixed(4));
+    }
+    for (let i = 1; i < takes.length; i++) expect(takes[i]).not.toBe(takes[i - 1]);
+    expect(new Set(takes).size).toBeGreaterThanOrEqual(8);
+    expect(rates.size).toBeGreaterThanOrEqual(25);
+    expect(peaks.size).toBeGreaterThanOrEqual(20);
+  });
+  it("bumps, saucer zaps and fly-bys also rotate through their takes", () => {
+    for (const [name, min] of [["bump", 5], ["saucerZap", 4], ["saucerPass", 3]] as const) {
+      const bank = fakeBank();
+      const rnd = seeded(name.length);
+      const ids: string[] = [];
+      for (let i = 0; i < 20; i++) ids.push((render(name, 1, rnd, 1, bank).ctx.takes[0].buffer as { id: string }).id);
+      for (let i = 1; i < ids.length; i++) expect(ids[i]).not.toBe(ids[i - 1]);
+      expect(new Set(ids).size).toBeGreaterThanOrEqual(min);
+    }
+  });
+  it("the laser has no recording, but no two shots in a row are alike either", () => {
+    const rnd = seeded(3);
+    const sigs = Array.from({ length: 12 }, () => render("fire", 1, rnd).ctx.freqs.map((f) => f.toFixed(0)).join(","));
+    for (let i = 1; i < sigs.length; i++) expect(sigs[i]).not.toBe(sigs[i - 1]);
+  });
+  it("chimes keep their tune: start, pause and best play the same notes every time", () => {
+    for (const n of ["start", "pause", "unpause", "best"] as const) {
+      const a = render(n, 1, () => 0.1, 1, fakeBank()).ctx.takes.map((t) => `${(t.buffer as { id: string }).id}@${t.rate}`);
+      const b = render(n, 1, () => 0.9, 1, fakeBank()).ctx.takes.map((t) => `${(t.buffer as { id: string }).id}@${t.rate}`);
+      expect(a.length).toBeGreaterThan(0);
+      expect(a).toEqual(b);
+    }
+  });
+  it("with the takes loaded, every sound stays short, soft and eased in", () => {
+    for (const n of SOUND_NAMES)
+      for (const step of [1, 4]) {
+        const { ctx, length } = render(n, step, seeded(step), 1, fakeBank());
+        expect(length).toBeLessThanOrEqual(MAX_LENGTH);
+        for (const t of ctx.stops) expect(t - 1).toBeLessThanOrEqual(MAX_LENGTH + 0.05);
+        for (const g of ctx.gains.filter((x) => x.targets.length >= 3)) {
+          expect(Math.max(...g.targets)).toBeLessThanOrEqual(MAX_LAYER_GAIN);
+          expect(g.last).toBeLessThanOrEqual(0.001);
+        }
+        for (const a of ctx.attacks) expect(a).toBeGreaterThanOrEqual(0.006 - 1e-9);
+        for (const o of ctx.oscs) expect(SMOOTH_WAVES).toContain(o.type);
+      }
+  });
+  it("the files on disk are the ones the game asks for, small, and every one is credited as CC0", () => {
+    const dir = "public/sounds";
+    const manifest = JSON.parse(fs.readFileSync(`${dir}/manifest.json`, "utf8"));
+    expect(manifest).toEqual(Object.fromEntries(SAMPLE_SETS.map((s) => [s, [...SAMPLE_FILES[s]]])));
+    const credits = fs.readFileSync(`${dir}/CREDITS.md`, "utf8");
+    expect(credits).toContain("CC0");
+    expect(credits).toContain("https://github.com/sgossner/VCSL");
+    let total = 0;
+    for (const s of SAMPLE_SETS)
+      for (const f of SAMPLE_FILES[s]) {
+        const size = fs.statSync(`${dir}/${f}`).size;
+        expect(size, f).toBeGreaterThan(1000);
+        expect(size, f).toBeLessThan(40_000);
+        total += size;
+        expect(credits, f).toContain(`| ${f} |`);
+      }
+    expect(total).toBeLessThan(600_000);
+    // nothing else sneaks in
+    const onDisk = fs.readdirSync(dir).filter((f) => f.endsWith(".mp3")).sort();
+    expect(onDisk).toEqual(SAMPLE_SETS.flatMap((s) => [...SAMPLE_FILES[s]]).sort());
+  });
+});
 
 describe("every sound is short, soft and fades out", () => {
   it("there is a sound for every cue", () => {

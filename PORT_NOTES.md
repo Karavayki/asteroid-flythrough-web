@@ -62,3 +62,10 @@ The original's shaders wrote colours straight to the screen with no colour conve
 port does the same (`ColorManagement` off, linear output), so the same numbers give the same
 greys. Lights are scaled for three.js's lighting maths so that a rock facing the sun is exactly
 `0.19 x 3.0` bright, as in the original.
+
+## Sounds
+
+The original had no sound. The port's physical sounds (rocks breaking, bumps, saucers) are real
+recordings from the CC0 Versilian Community Sample Library, with several takes each so repeats
+vary; the laser and nothing-but-tone moments are made in the browser. See the README's Sound
+section and `public/sounds/CREDITS.md`.

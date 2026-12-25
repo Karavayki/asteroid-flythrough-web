@@ -5,6 +5,7 @@
  * 1.5 s, and quiet. Small random changes in pitch keep repeats fresh.
  */
 import type { SoundName } from "../core/sounds";
+import type { Sample, SampleBank, SampleSet } from "./samples";
 
 export interface Voice {
   ctx: BaseAudioContext;
@@ -17,6 +18,8 @@ export interface Voice {
   /** how many hits in a quick run */
   step: number;
   rnd: () => number;
+  /** recorded takes, when they have loaded */
+  bank?: SampleBank;
 }
 
 /** Each recipe schedules its sound at v.t and returns how long it lasts, in seconds. */
@@ -131,7 +134,50 @@ function noise(v: Voice, o: NoiseOpts): void {
 
 /** a major pentatonic ladder, in semitones */
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-const semis = (hz: number, s: number) => hz * 2 ** (s / 12);
+
+interface SampleOpts {
+  start?: number;
+  /** playback speed range [low, high]; a random speed in it is picked each time (it also moves the pitch) */
+  rate: [number, number];
+  /** at the end, the speed has changed by this factor (a falling pitch for something going by) */
+  glide?: number;
+  dur: number;
+  peak: number;
+  attack?: number;
+  /** a low-pass between the take and its envelope; its corner is picked from this range each time */
+  lowpass?: [number, number];
+}
+
+/** Play the next take of a recorded sample set; false if none is loaded (the caller then synthesizes). */
+function sample(v: Voice, set: SampleSet, o: SampleOpts): boolean {
+  const take: Sample | null = v.bank?.pick(set, v.rnd) ?? null;
+  if (!take) return false;
+  const { ctx } = v;
+  const t0 = v.t + (o.start ?? 0);
+  const src = ctx.createBufferSource();
+  src.buffer = take as AudioBuffer;
+  const rate = o.rate[0] + (o.rate[1] - o.rate[0]) * v.rnd();
+  src.playbackRate.setValueAtTime(rate, t0);
+  if (o.glide) src.playbackRate.exponentialRampToValueAtTime(rate * o.glide, t0 + o.dur);
+  // each repeat a little louder or softer too
+  const env = envelope(v, t0, o.peak * (0.85 + 0.3 * v.rnd()), o.attack ?? 0.008, o.dur, v.out);
+  if (o.lowpass) {
+    const bq = ctx.createBiquadFilter();
+    bq.type = "lowpass";
+    bq.Q.value = 0.5;
+    bq.frequency.value = o.lowpass[0] + (o.lowpass[1] - o.lowpass[0]) * v.rnd();
+    src.connect(bq).connect(env);
+  } else src.connect(env);
+  src.start(t0);
+  src.stop(t0 + o.dur + 0.02);
+  return true;
+}
+
+/** A tuned hand-chime take (a real recording); falls back to a synthesized chime. */
+function realChime(v: Voice, note: "D4" | "Fs4" | "A4" | "D5", hz: number, start: number, dur: number, peak: number, semitones = 0): void {
+  const r = 2 ** (semitones / 12);
+  if (!sample(v, `chime_${note}`, { start, rate: [r, r], dur, peak: peak * 2.2, attack: 0.006 })) chime(v, hz * r, start, dur, peak);
+}
 
 /** A soft, round chime: a sine with one faint octave above, fading slowly. */
 function chime(v: Voice, hz: number, start: number, dur: number, peak: number): void {
@@ -141,60 +187,73 @@ function chime(v: Voice, hz: number, start: number, dur: number, peak: number): 
 
 export const RECIPES: Record<SoundName, Recipe> = {
   fire(v) {
-    // a soft "fwip": a sine gliding down through a gentle low-pass, with a breath of air
+    // a soft "fwip" gliding down, never quite the same twice: three shapes, each with its own
+    // glide, softness and breath, picked at random
     const p = v.pitch;
-    osc(v, { f: [[0, 880 * p], [0.15, 360 * p]], dur: 0.17, peak: 0.07, attack: 0.008, filter: { type: "lowpass", f: [[0, 2200], [0.15, 700]], q: 0.5 } });
-    noise(v, { dur: 0.14, peak: 0.018, attack: 0.01, filter: { type: "bandpass", f: [[0, 2400 * p], [0.14, 1100 * p]], q: 0.8 } });
-    return 0.17;
+    const shape = Math.floor(v.rnd() * 3);
+    const top = [880, 760, 980][shape] * p * (0.95 + 0.1 * v.rnd());
+    const end = top * (0.36 + 0.12 * v.rnd());
+    const len = [0.17, 0.2, 0.14][shape];
+    osc(v, { f: [[0, top], [len - 0.02, end]], dur: len, peak: 0.07, attack: 0.008, filter: { type: "lowpass", f: [[0, 1800 + 800 * v.rnd()], [len - 0.02, 650]], q: 0.5 } });
+    if (shape === 1) osc(v, { type: "triangle", f: [[0, top * 0.5], [len - 0.02, end * 0.5]], dur: len, peak: 0.025, attack: 0.012 });
+    noise(v, { dur: len - 0.03, peak: 0.012 + 0.01 * v.rnd(), attack: 0.01, filter: { type: "bandpass", f: [[0, (2000 + 900 * v.rnd()) * p], [len - 0.03, 1000 * p]], q: 0.8 } });
+    return len;
   },
   hit(v) {
-    // a muffled, crumbly "whump": low-passed noise falling away, under a soft low thump;
-    // quick hits in a row add a quiet rising chime
+    // a rock breaks: a recorded crumble of pebbles or gravel (a different take each time, at its
+    // own speed and softness) over a soft low thump; quick hits in a row add a quiet rising chime
     const p = v.pitch;
-    noise(v, { dur: 0.4, peak: 0.11, attack: 0.008, filter: { type: "lowpass", f: [[0, 1300 * p], [0.38, 180 * p]], q: 0.5 } });
-    osc(v, { f: [[0, 105 * p], [0.3, 52 * p]], dur: 0.32, peak: 0.12, attack: 0.008 });
+    if (!sample(v, "rocks", { rate: [0.78, 1.15], dur: 0.6, peak: 0.2, attack: 0.01, lowpass: [2200, 4200] }))
+      noise(v, { dur: 0.4, peak: 0.11, attack: 0.008, filter: { type: "lowpass", f: [[0, 1300 * p], [0.38, 180 * p]], q: 0.5 } });
+    const thump = 95 + 25 * v.rnd();
+    osc(v, { f: [[0, thump * p], [0.3, thump * 0.5 * p]], dur: 0.32, peak: 0.1, attack: 0.008 });
     const step = Math.max(1, v.step);
-    if (step > 1) chime(v, semis(587, PENTA[Math.min(step - 2, PENTA.length - 1)]), 0.06, 0.45, 0.035);
-    return step > 1 ? 0.51 : 0.4;
+    if (step > 1) realChime(v, "D5", 587, 0.06, 0.6, 0.03, PENTA[Math.min(step - 2, 7)]);
+    return step > 1 ? 0.66 : 0.6;
   },
   saucerZap(v) {
-    // far off and soft: a short airy "shff" with a faint falling tone inside
-    noise(v, { dur: 0.24, peak: 0.08, attack: 0.012, filter: { type: "bandpass", f: [[0, 1900 * v.pitch], [0.22, 800 * v.pitch]], q: 1.2 } });
-    osc(v, { f: [[0, 660 * v.pitch], [0.2, 430 * v.pitch]], dur: 0.22, peak: 0.04, attack: 0.012 });
-    return 0.24;
+    // far off and soft: a quick recorded shaker swish, with a faint falling tone inside
+    if (!sample(v, "swish", { rate: [0.65, 0.95], dur: 0.3, peak: 0.16, attack: 0.01, lowpass: [2200, 3600] }))
+      noise(v, { dur: 0.24, peak: 0.08, attack: 0.012, filter: { type: "bandpass", f: [[0, 1900 * v.pitch], [0.22, 800 * v.pitch]], q: 1.2 } });
+    const top = (600 + 140 * v.rnd()) * v.pitch;
+    osc(v, { f: [[0, top], [0.2, top * 0.65]], dur: 0.22, peak: 0.03, attack: 0.012 });
+    return 0.3;
   },
   saucerPass(v) {
-    // a smooth whoosh going by: filtered air that swells and falls in pitch, no warble
+    // a saucer going by: the glassy hum of a rubbed wine glass (one of four, each at its own
+    // pitch), falling a little as it passes, under a soft whoosh of air
     const p = v.pitch;
-    noise(v, { dur: 1.1, peak: 0.07, attack: 0.35, filter: { type: "bandpass", f: [[0, 420 * p], [0.45, 1150 * p], [1.05, 380 * p]], q: 1.1 } });
-    osc(v, { f: [[0, 340 * p], [1.0, 250 * p]], dur: 1.05, peak: 0.022, attack: 0.4 });
-    return 1.1;
+    const glass = sample(v, "glass", { rate: [0.9, 1.1], glide: 0.9, dur: 1.3, peak: 0.13, attack: 0.3, lowpass: [2400, 3600] });
+    noise(v, { dur: 1.1, peak: glass ? 0.035 : 0.07, attack: 0.35, filter: { type: "bandpass", f: [[0, 420 * p], [0.45, (950 + 400 * v.rnd()) * p], [1.05, 380 * p]], q: 1.1 } });
+    if (!glass) osc(v, { f: [[0, 340 * p], [1.0, 250 * p]], dur: 1.05, peak: 0.022, attack: 0.4 });
+    return glass ? 1.3 : 1.1;
   },
   bump(v) {
-    // a soft, padded thud on the hull
+    // a soft, padded thud on the hull: a recorded bass drum or muted frame drum take
+    if (sample(v, "thud", { rate: [0.85, 1.1], dur: 0.6, peak: 0.21, attack: 0.008, lowpass: [1400, 2400] })) return 0.6;
     osc(v, { f: [[0, 120 * v.pitch], [0.2, 58 * v.pitch]], dur: 0.24, peak: 0.15, attack: 0.008 });
     noise(v, { dur: 0.12, peak: 0.035, attack: 0.008, filter: { type: "lowpass", f: [[0, 600]], q: 0.5 } });
     return 0.24;
   },
   start(v) {
-    chime(v, 523, 0, 0.7, 0.06);
-    chime(v, 784, 0.14, 0.9, 0.055);
-    return 1.04;
+    realChime(v, "A4", 440, 0, 0.75, 0.05);
+    realChime(v, "D5", 587, 0.16, 1.0, 0.05);
+    return 1.16;
   },
   pause(v) {
-    osc(v, { f: [[0, 587]], dur: 0.16, peak: 0.05, attack: 0.012 });
-    osc(v, { f: [[0, 440]], start: 0.11, dur: 0.22, peak: 0.05, attack: 0.012 });
-    return 0.33;
+    realChime(v, "Fs4", 370, 0, 0.5, 0.04);
+    realChime(v, "D4", 294, 0.12, 0.7, 0.04);
+    return 0.82;
   },
   unpause(v) {
-    osc(v, { f: [[0, 440]], dur: 0.16, peak: 0.05, attack: 0.012 });
-    osc(v, { f: [[0, 587]], start: 0.11, dur: 0.22, peak: 0.05, attack: 0.012 });
-    return 0.33;
+    realChime(v, "D4", 294, 0, 0.5, 0.04);
+    realChime(v, "Fs4", 370, 0.12, 0.7, 0.04);
+    return 0.82;
   },
   best(v) {
-    // a new best score: three soft rising chimes
-    [0, 4, 7].forEach((s, i) => chime(v, semis(659, s), i * 0.11, 0.7, 0.04));
-    return 0.22 + 0.7;
+    // a new best score: four soft rising hand chimes
+    (["D4", "Fs4", "A4", "D5"] as const).forEach((n, i) => realChime(v, n, [294, 370, 440, 587][i], i * 0.11, 0.95, 0.035));
+    return 0.33 + 0.95;
   },
 };
 
@@ -234,7 +293,7 @@ export function playRecipe(
   ctx: BaseAudioContext,
   master: AudioNode,
   name: SoundName,
-  opts: { t: number; pan: number; gain?: number; step: number; rnd: () => number; pitch?: number },
+  opts: { t: number; pan: number; gain?: number; step: number; rnd: () => number; pitch?: number; bank?: SampleBank },
 ): number {
   const level = ctx.createGain();
   level.gain.value = Math.max(0, Math.min(1, opts.gain ?? 1));
@@ -244,5 +303,5 @@ export function playRecipe(
   panner.connect(level);
   const spread = pitchSpread(name);
   const pitch = opts.pitch ?? 1 + (opts.rnd() * 2 - 1) * spread;
-  return RECIPES[name]({ ctx, out: panner, t: opts.t, pitch, step: opts.step, rnd: opts.rnd });
+  return RECIPES[name]({ ctx, out: panner, t: opts.t, pitch, step: opts.step, rnd: opts.rnd, bank: opts.bank });
 }

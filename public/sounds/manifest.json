@@ -1,0 +1,49 @@
+{
+ "rocks": [
+  "rocks_0.mp3",
+  "rocks_1.mp3",
+  "rocks_2.mp3",
+  "rocks_3.mp3",
+  "rocks_4.mp3",
+  "rocks_5.mp3",
+  "rocks_6.mp3",
+  "rocks_7.mp3",
+  "rocks_8.mp3",
+  "rocks_9.mp3"
+ ],
+ "thud": [
+  "thud_0.mp3",
+  "thud_1.mp3",
+  "thud_2.mp3",
+  "thud_3.mp3",
+  "thud_4.mp3",
+  "thud_5.mp3",
+  "thud_6.mp3"
+ ],
+ "glass": [
+  "glass_0.mp3",
+  "glass_1.mp3",
+  "glass_2.mp3",
+  "glass_3.mp3"
+ ],
+ "swish": [
+  "swish_0.mp3",
+  "swish_1.mp3",
+  "swish_2.mp3",
+  "swish_3.mp3",
+  "swish_4.mp3",
+  "swish_5.mp3"
+ ],
+ "chime_D4": [
+  "chime_D4.mp3"
+ ],
+ "chime_Fs4": [
+  "chime_Fs4.mp3"
+ ],
+ "chime_A4": [
+  "chime_A4.mp3"
+ ],
+ "chime_D5": [
+  "chime_D5.mp3"
+ ]
+}

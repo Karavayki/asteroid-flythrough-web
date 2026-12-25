@@ -40,8 +40,8 @@ interface Hooks {
   paused: boolean;
   auditing: boolean;
   auditLog: string[];
-  sfx: { played: string[]; muted: boolean };
-  measureSound(name: string, step?: number): Promise<{ peak: number; rms: number; audible: number; length: number }>;
+  sfx: { played: string[]; muted: boolean; ready: Promise<void> | null; bank: { picked: string[]; loaded: number } };
+  measureSound(name: string, step?: number, take?: number): Promise<{ peak: number; rms: number; audible: number; length: number; samples: number }>;
   advance(n: number, every?: number): void;
   key(code: string): void;
   hold(code: string, on: boolean): void;
@@ -264,9 +264,11 @@ test("sound: M and the speaker button mute, and the choice is remembered", async
 test("every sound is audible, soft and short", async ({ page }) => {
   await boot(page);
   const names = ["fire", "hit", "saucerZap", "saucerPass", "bump", "start", "pause", "unpause", "best"];
-  const res: Record<string, { peak: number; audible: number }> = {};
-  for (const n of names) res[n] = (await run(page, (h, a) => h.measureSound(a), n)) as { peak: number; audible: number };
+  const res: Record<string, { peak: number; audible: number; samples: number }> = {};
+  for (const n of names) res[n] = (await run(page, (h, a) => h.measureSound(a), n)) as { peak: number; audible: number; samples: number };
   fs.writeFileSync(`${OUT}/sounds.json`, JSON.stringify(res, null, 1));
+  // all 31 recorded takes downloaded and decoded
+  for (const n of names) expect(res[n].samples, n).toBe(31);
   for (const n of names) {
     expect(res[n].peak, n).toBeGreaterThan(0.01);
     expect(res[n].peak, n).toBeLessThan(0.6);
@@ -274,6 +276,31 @@ test("every sound is audible, soft and short", async ({ page }) => {
   }
   const peaks = names.map((n) => res[n].peak);
   expect(Math.max(...peaks) / Math.min(...peaks)).toBeLessThan(8);
+});
+
+test("repeated sounds vary: each rock that breaks plays a different recorded take", async ({ page }) => {
+  await boot(page);
+  // different takes and speeds really sound different (offline renders)
+  const looks = new Set<string>();
+  for (const take of [0.05, 0.3, 0.55, 0.8, 0.97]) {
+    const m = (await run(page, (h, a) => h.measureSound("hit", 1, a), take)) as { rms: number; audible: number };
+    looks.add(`${m.rms.toFixed(5)}/${m.audible.toFixed(3)}`);
+  }
+  expect(looks.size).toBeGreaterThanOrEqual(4);
+  // and in real play: start (which unlocks sound), wait for the takes, break rocks one after another
+  await page.keyboard.press("Enter");
+  await run(page, (h) => h.sfx.ready);
+  expect(await run(page, (h) => h.sfx.bank.loaded)).toBe(31);
+  for (let i = 0; i < 6; i++) {
+    await visit(page, "asteroid", 18);
+    await run(page, (h) => h.advance(1));
+    await page.keyboard.press("Space");
+    await run(page, (h) => h.advance(30, 10));
+  }
+  const rocks = ((await run(page, (h) => h.sfx.bank.picked)) as string[]).filter((f) => f.startsWith("rocks_"));
+  expect(rocks.length).toBeGreaterThanOrEqual(5);
+  for (let i = 1; i < rocks.length; i++) expect(rocks[i]).not.toBe(rocks[i - 1]);
+  expect(new Set(rocks).size).toBeGreaterThanOrEqual(4);
 });
 
 test.describe("phone", () => {
