@@ -388,3 +388,18 @@ test("pictures for the README and the website (no on-screen text)", async ({ pag
     await page.screenshot({ path: `${OUT}/${name}.png` });
   }
 });
+
+test("speed: frames keep coming", async ({ page }) => {
+  await boot(page);
+  await run(page, (h) => {
+    h.game.start();
+    h.game.autoplay = true;
+  });
+  const ms = (await run(page, (h) => {
+    const t = performance.now();
+    h.advance(120, 1);
+    return performance.now() - t;
+  })) as number;
+  fs.writeFileSync(`${OUT}/speed.txt`, `120 frames in ${ms.toFixed(0)} ms (software WebGL on CI)\n`);
+  expect(ms).toBeLessThan(120_000);
+});
